@@ -13026,6 +13026,143 @@ end)
    }
 )
 
+table.insert(_G.buttonf3x, {
+       name = "MLG Particles (fork3x)",
+       func = function()
+                  local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+local PARTICLE_HEAD = "8979672"
+local PARTICLE_TORSO = "176067516"
+local PARTICLE_ARM = "179012130"
+
+local function getF3XRemote()
+    local tool
+    if LocalPlayer.Character then
+        tool = LocalPlayer.Character:FindFirstChild("Building Tools+")
+    end
+    if not tool and LocalPlayer:FindFirstChild("Backpack") then
+        tool = LocalPlayer.Backpack:FindFirstChild("Building Tools+")
+    end
+    if not tool then
+        for _, v in ipairs(LocalPlayer:GetDescendants()) do
+            if v.Name == "SyncAPI" then tool = v.Parent break end
+        end
+    end
+    if not tool then
+        for _, v in ipairs(game.ReplicatedStorage:GetDescendants()) do
+            if v.Name == "SyncAPI" then tool = v.Parent break end
+        end
+    end
+    if tool then
+        return tool:FindFirstChild("SyncAPI") and tool.SyncAPI:FindFirstChild("ServerEndpoint")
+    end
+    return nil
+end
+
+local remote = getF3XRemote()
+if not remote then return end
+
+local function _(args) pcall(function() remote:InvokeServer(unpack(args)) end) end
+local function SpawnParticle(part) _({"CreateDecorations", {{["Part"] = part, ["DecorationType"] = "ParticleEmitter"}}}) end
+
+local function SyncParticle(part, tex) 
+    _({"SyncDecorate", {{
+        ["Part"] = part,
+        ["DecorationType"] = "ParticleEmitter",
+        ["Texture"] = "rbxassetid://" .. tex,
+        ["Size"] = "1", 
+        ["Speed"] = 6,
+        ["Rate"] = 80,
+        ["Lifetime"] = 999999,
+        ["SpreadAngle"] = 50,
+        ["LightEmission"] = 1,
+        ["LightInfluence"] = 0
+    }}}) 
+end
+
+local function removeExisting(part)
+    for _, v in ipairs(part:GetChildren()) do
+        if v:IsA("ParticleEmitter") then
+            v:Destroy()
+        end
+    end
+end
+
+local processed = {}
+
+local function applyParticles(plr)
+    if not plr.Character then return end
+    if processed[plr] then return end
+    
+    local char = plr.Character
+    local head = char:FindFirstChild("Head")
+    local torso = char:FindFirstChild("Torso") or char:FindFirstChild("UpperTorso")
+    local leftArm = char:FindFirstChild("Left Arm") or char:FindFirstChild("LeftUpperArm")
+    local rightArm = char:FindFirstChild("Right Arm") or char:FindFirstChild("RightUpperArm")
+
+    processed[plr] = true
+
+    if head then
+        task.spawn(function()
+            removeExisting(head)
+            SpawnParticle(head)
+            task.wait(0.05)
+            SyncParticle(head, PARTICLE_HEAD)
+        end)
+    end
+
+    if torso then
+        task.spawn(function()
+            removeExisting(torso)
+            SpawnParticle(torso)
+            task.wait(0.05)
+            SyncParticle(torso, PARTICLE_TORSO)
+        end)
+    end
+
+    if leftArm then
+        task.spawn(function()
+            removeExisting(leftArm)
+            SpawnParticle(leftArm)
+            task.wait(0.05)
+            SyncParticle(leftArm, PARTICLE_ARM)
+        end)
+    end
+    
+    if rightArm then
+        task.spawn(function()
+            removeExisting(rightArm)
+            SpawnParticle(rightArm)
+            task.wait(0.05)
+            SyncParticle(rightArm, PARTICLE_ARM)
+        end)
+    end
+end
+
+local function handlePlayer(plr)
+    applyParticles(plr)
+    
+    plr.CharacterAdded:Connect(function()
+        processed[plr] = nil
+        task.wait(1)
+        applyParticles(plr)
+    end)
+end
+
+for _, plr in ipairs(Players:GetPlayers()) do
+    handlePlayer(plr)
+end
+
+Players.PlayerAdded:Connect(handlePlayer)
+
+Players.PlayerRemoving:Connect(function(plr)
+    processed[plr] = nil
+end)
+       end
+   }
+)
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -13074,7 +13211,7 @@ scroll.CanvasSize = UDim2.new(
 if main then
 
                    local UIS = game:GetService("UserInputService")
-local TweenSlop = game:GetService("TweenService")
+local tweenslop = game:GetService("TweenService")
 
 local frame = main
 local dragToggle = false
@@ -13092,7 +13229,7 @@ local function updateInput(input)
         startPos.Y.Offset + delta.Y
     )
 
-    TweenSlop:Create(
+    tweenslop:Create(
         frame,
         TweenInfo.new(dragSpeed),
         {Position = position}
