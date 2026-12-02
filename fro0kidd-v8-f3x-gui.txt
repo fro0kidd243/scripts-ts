@@ -4501,45 +4501,54 @@ end)
 table.insert(_G.buttonf3x, {
        name = "Dev Uzi",
        func = function()
-                  -- dev uzi f3x by voidcore edited by me
-local replicatedStorage = game:GetService("ReplicatedStorage")
-local runService = game:GetService("RunService")
-local players = game:GetService("Players")
-local workspace = game:GetService("Workspace")
+                  local _E = setmetatable({}, { __index = function(_, k) return game:GetService(k) end })
 
-local rq = replicatedStorage:WaitForChild("HDAdminHDClient").Signals.RequestCommandSilent
-pcall(function() rq:InvokeServer(";invis") end)
+local url = "rbxassetid://%d"
 
-local player = players.LocalPlayer
+local player = _E.Players.LocalPlayer
 local char = player.Character or player.CharacterAdded:Wait()
 local hum = char:WaitForChild("Humanoid")
-local hed = char:WaitForChild("Head")
-char.Animate.Disabled = false
+local hd = char:WaitForChild("Head")
+
+if char:FindFirstChild("Animate") then
+	char.Animate.Disabled = false
+end
+
+local hdClient = _E.ReplicatedStorage:FindFirstChild("HDAdminHDClient")
+local rq = hdClient and hdClient:FindFirstChild("Signals") and hdClient.Signals:FindFirstChild("RequestCommandSilent")
+if rq then
+	pcall(function()
+		rq:InvokeServer(";invis")
+	end)
+end
 
 local tool
-for i,v in player:GetDescendants() do
-	if v.Name == "SyncAPI" then
-		tool = v.Parent
-		break
-	end
-end
-if not tool then
-	for i,v in replicatedStorage:GetDescendants() do
-		if v.Name == "SyncAPI" then
+for _ = 1, 30 do
+	for _, v in ipairs(player:GetDescendants()) do
+		if v.Name == "SyncAPI" and v:FindFirstChild("ServerEndpoint") then
 			tool = v.Parent
 			break
 		end
 	end
+	if not tool then
+		for _, v in ipairs(_E.ReplicatedStorage:GetDescendants()) do
+			if v.Name == "SyncAPI" and v:FindFirstChild("ServerEndpoint") then
+				tool = v.Parent
+				break
+			end
+		end
+	end
+	if tool then break end
+	wait(0.1)
 end
 if not tool then
-	warn("SyncAPI not found")
 	return
 end
 
 local remote = tool.SyncAPI.ServerEndpoint
 
 local function ohno(args)
-	task.spawn(function()
+	spawn(function()
 		pcall(function()
 			remote:InvokeServer(unpack(args))
 		end)
@@ -4547,55 +4556,101 @@ local function ohno(args)
 end
 
 local function createPart(cf, parent)
-	return remote:InvokeServer("CreatePart", "Normal", cf, parent)
+	local ok, res = pcall(function()
+		return remote:InvokeServer("CreatePart", "Normal", cf, parent)
+	end)
+	if ok then return res end
+	return nil
 end
 
 local function movePart(part, cf)
-	ohno({"SyncMove", {{["Part"] = part, ["CFrame"] = cf}}})
+	if not part then return end
+	ohno({ "SyncMove", { { Part = part, CFrame = cf } } })
 end
 
 local function resize(part, size, cf)
-	ohno({"SyncResize", {{["Part"] = part, ["CFrame"] = cf, ["Size"] = size}}})
+	if not part then return end
+	ohno({ "SyncResize", { { Part = part, CFrame = cf, Size = size } } })
 end
 
 local function colorPart(part, color)
-	ohno({"SyncColor", {{["Part"] = part, ["Color"] = color, ["UnionColoring"] = false}}})
+	if not part then return end
+	ohno({ "SyncColor", { { Part = part, Color = color, UnionColoring = false } } })
+end
+
+local function setTransparency(part, val)
+	if not part then return end
+	ohno({ "SyncMaterial", { { Part = part, Transparency = val } } })
 end
 
 local function setCollision(part, val)
-	ohno({"SyncCollision", {{["Part"] = part, ["CanCollide"] = val}}})
+	if not part then return end
+	ohno({ "SyncCollision", { { Part = part, CanCollide = val } } })
 end
 
 local function setAnchor(part, val)
-	ohno({"SyncAnchor", {{["Part"] = part, ["Anchored"] = val}}})
+	if not part then return end
+	ohno({ "SyncAnchor", { { Part = part, Anchored = val } } })
 end
 
 local function addMesh(part)
-	ohno({"CreateMeshes", {{["Part"] = part}}})
+	if not part then return end
+	ohno({ "CreateMeshes", { { Part = part } } })
 end
 
 local function setMesh(part, meshid, scale)
-	local args = {"SyncMesh", {{["Part"] = part}}}
-	if meshid then args[2][1]["MeshId"] = "rbxassetid://"..meshid end
-	if scale then args[2][1]["Scale"] = scale end
+	if not part then return end
+	local args = { "SyncMesh", { { Part = part } } }
+	if meshid then args[2][1].MeshId = url:format(tonumber(meshid)) end
+	if scale then args[2][1].Scale = scale end
 	ohno(args)
 end
 
 local function spawnDecal(part, side)
-	ohno({"CreateTextures", {{["Part"] = part, ["Face"] = side, ["TextureType"] = "Decal"}}})
+	if not part then return end
+	ohno({ "CreateTextures", { { Part = part, Face = side, TextureType = "Decal" } } })
 end
 
 local function addDecal(part, asset, side)
-	ohno({"SyncTexture", {{["Part"] = part, ["Face"] = side, ["TextureType"] = "Decal", ["Texture"] = asset}}})
+	if not part then return end
+	ohno({ "SyncTexture", { { Part = part, Face = side, TextureType = "Decal", Texture = asset } } })
 end
 
+local function getRigParts(character)
+	local isR6 = character:FindFirstChild("Torso") ~= nil
+	if isR6 then
+		return {
+			isR6 = true,
+			hd = character:FindFirstChild("Head"),
+			trs = character:FindFirstChild("Torso"),
+			larm = character:FindFirstChild("Left Arm"),
+			rarm = character:FindFirstChild("Right Arm"),
+			lleg = character:FindFirstChild("Left Leg"),
+			rleg = character:FindFirstChild("Right Leg"),
+			rightShoulder = character:FindFirstChild("Torso") and character.Torso:FindFirstChild("Right Shoulder")
+		}
+	end
+
+	return {
+		isR6 = false,
+		hd = character:FindFirstChild("Head"),
+		trs = character:FindFirstChild("UpperTorso") or character:FindFirstChild("HumanoidRootPart"),
+		larm = character:FindFirstChild("LeftLowerArm") or character:FindFirstChild("LeftUpperArm"),
+		rarm = character:FindFirstChild("RightLowerArm") or character:FindFirstChild("RightUpperArm"),
+		lleg = character:FindFirstChild("LeftLowerLeg") or character:FindFirstChild("LeftUpperLeg"),
+		rleg = character:FindFirstChild("RightLowerLeg") or character:FindFirstChild("RightUpperLeg"),
+		rightShoulder = nil
+	}
+end
+
+local rig = getRigParts(char)
+local trs = rig.trs or char:WaitForChild("HumanoidRootPart")
+local larm = rig.larm or trs
+local rarm = rig.rarm or trs
+local lleg = rig.lleg or trs
+local rleg = rig.rleg or trs
+
 local cf = CFrame.new()
-local larm = char["Left Arm"]
-local rarm = char["Right Arm"]
-local lleg = char["Left Leg"]
-local rleg = char["Right Leg"]
-local trs = char.Torso
-local hd = char.Head
 
 local nlarm = createPart(cf, char)
 local nrarm = createPart(cf, char)
@@ -4605,6 +4660,7 @@ local ntrs = createPart(cf, char)
 local nhd = createPart(cf, char)
 
 local function setupPart(part, size, cframe, color, meshid, meshscale)
+	if not part then return end
 	resize(part, size, cframe)
 	colorPart(part, color)
 	setCollision(part, false)
@@ -4615,11 +4671,11 @@ local function setupPart(part, size, cframe, color, meshid, meshscale)
 	end
 end
 
-setupPart(nlarm, larm.Size, larm.CFrame, larm.Color, "127739625807358")
-setupPart(nrarm, rarm.Size, rarm.CFrame, rarm.Color, "127739625807358")
-setupPart(nlleg, lleg.Size, lleg.CFrame, lleg.Color, "127739625807358")
-setupPart(nrleg, rleg.Size, rleg.CFrame, rleg.Color, "127739625807358")
-setupPart(ntrs, trs.Size, trs.CFrame, trs.Color, "2027989253")
+setupPart(nlarm, larm.Size, larm.CFrame, larm.Color, rig.isR6 and "127739625807358" or nil)
+setupPart(nrarm, rarm.Size, rarm.CFrame, rarm.Color, rig.isR6 and "127739625807358" or nil)
+setupPart(nlleg, lleg.Size, lleg.CFrame, lleg.Color, rig.isR6 and "127739625807358" or nil)
+setupPart(nrleg, rleg.Size, rleg.CFrame, rleg.Color, rig.isR6 and "127739625807358" or nil)
+setupPart(ntrs, trs.Size, trs.CFrame, trs.Color, rig.isR6 and "2027989253" or nil)
 setupPart(nhd, hd.Size, hd.CFrame, hd.Color)
 
 addMesh(nhd)
@@ -4627,7 +4683,7 @@ setMesh(nhd, nil, Vector3.new(1.25, 1.25, 1.25))
 
 if hd:FindFirstChildOfClass("SpecialMesh") then
 	local mesh = hd:FindFirstChildOfClass("SpecialMesh")
-	if mesh.MeshType == Enum.MeshType.FileMesh then
+	if mesh.MeshType == Enum.MeshType.FileMesh and mesh.MeshId ~= "" then
 		addMesh(nhd)
 		setMesh(nhd, mesh.MeshId:match("%d+"), mesh.Scale)
 	end
@@ -4640,29 +4696,35 @@ if hd:FindFirstChildOfClass("Decal") then
 end
 
 local accs = {}
-for _,v in ipairs(char:GetDescendants()) do
+for _, v in ipairs(char:GetDescendants()) do
 	if v:IsA("Accessory") then
 		local handle = v:FindFirstChild("Handle")
-		if handle and (handle:IsA("MeshPart") or handle:FindFirstChildOfClass("SpecialMesh")) then
+		if handle and handle:IsA("BasePart") and (handle:IsA("MeshPart") or handle:FindFirstChildOfClass("SpecialMesh")) then
 			local acc = createPart(cf, char)
-			local mesh = handle:FindFirstChildOfClass("SpecialMesh")
-			addMesh(acc)
-			if handle:IsA("MeshPart") then
-				setMesh(acc, handle.MeshId:match("%d+"), handle.Size)
-				ohno({"SyncMesh",{{Part=acc,TextureId=handle.TextureID}}})
-			elseif mesh then
-				setMesh(acc, mesh.MeshId:match("%d+"), mesh.Scale)
-				ohno({"SyncMesh",{{Part=acc,TextureId=mesh.TextureId}}})
-			end
-			setCollision(acc,false)
-			setAnchor(acc,true)
-			for _,obj in ipairs(handle:GetDescendants()) do
-				if obj:IsA("Decal") or obj:IsA("Texture") then
-					spawnDecal(acc,obj.Face)
-					addDecal(acc,obj.Texture,obj.Face)
+			if acc then
+				local mesh = handle:FindFirstChildOfClass("SpecialMesh")
+				addMesh(acc)
+				if handle:IsA("MeshPart") and handle.MeshId ~= "" then
+					setMesh(acc, handle.MeshId:match("%d+"), handle.Size)
+					ohno({ "SyncMesh", { { Part = acc, TextureId = handle.TextureID } } })
+				elseif mesh and mesh.MeshId ~= "" then
+					setMesh(acc, mesh.MeshId:match("%d+"), mesh.Scale)
+					ohno({ "SyncMesh", { { Part = acc, TextureId = mesh.TextureId } } })
 				end
+				setCollision(acc, false)
+				setAnchor(acc, true)
+				for _, obj in ipairs(handle:GetDescendants()) do
+					if obj:IsA("Decal") or obj:IsA("Texture") then
+						spawnDecal(acc, obj.Face)
+						addDecal(acc, obj.Texture, obj.Face)
+					end
+				end
+				table.insert(accs, {
+					part = acc,
+					acc = v,
+					handle = handle
+				})
 			end
-			table.insert(accs,{part=acc,acc=v,lcf=handle.CFrame})
 		end
 	end
 end
@@ -4673,12 +4735,12 @@ local arml = 0
 local loop_shot = 0
 local isShooting = false
 
-local function _cframe(x,y,z,r0,r1,r2)
-	return CFrame.Angles(math.rad(r0 or 0), math.rad(r1 or 0), math.rad(r2 or 0)) * CFrame.new(x,y,z)
+local function _cframe(x, y, z, r0, r1, r2)
+	return CFrame.Angles(math.rad(r0 or 0), math.rad(r1 or 0), math.rad(r2 or 0)) * CFrame.new(x, y, z)
 end
 
-local h_weld_cf_inactive = _cframe(0.35,0.5,0.5, 0,90,-70)
-local h_weld_cf_active = _cframe(0,0.75,0, -110,180,0)
+local h_weld_cf_inactive = _cframe(0.35, 0.5, 0.5, 0, 90, -70)
+local h_weld_cf_active = _cframe(0, 0.75, 0, -110, 180, 0)
 
 local inv = Instance.new("Model", char)
 inv.Name = "dev-uzi"
@@ -4688,39 +4750,143 @@ local function createLocalPart(size, color)
 	p.Size = size
 	p.Color = color
 	p.CanCollide = false
+	p.Anchored = false
+	p.Massless = true
 	p.Transparency = 1
 	return p
 end
 
-local handle = createLocalPart(Vector3.new(0.3,1.3,0.4), Color3.fromRGB(140,140,140))
+local handle = createLocalPart(Vector3.new(0.3, 1.3, 0.4), Color3.fromRGB(140, 140, 140))
 local h_weld = Instance.new("Weld", handle)
 h_weld.C1 = h_weld_cf_inactive
 h_weld.Part1 = handle
 h_weld.Part0 = trs
 
-local h_hue = createLocalPart(Vector3.new(0.25,1.8,0.35), Color3.fromRGB(100,100,100))
+local h_hue = createLocalPart(Vector3.new(0.25, 1.8, 0.35), Color3.fromRGB(100, 100, 100))
 local hh_weld = Instance.new("Weld", h_hue)
-hh_weld.C1 = _cframe(0,0.5,0)
+hh_weld.C1 = _cframe(0, 0.5, 0)
 hh_weld.Part0 = handle
 hh_weld.Part1 = h_hue
 
-local h_part = createLocalPart(Vector3.new(0.4,0.4,1.4), Color3.fromRGB(140,140,140))
+local h_part = createLocalPart(Vector3.new(0.4, 0.4, 1.4), Color3.fromRGB(140, 140, 140))
 local hp_weld = Instance.new("Weld", h_part)
-hp_weld.C1 = _cframe(0,-0.65,-0.3, 20,0,0)
+hp_weld.C1 = _cframe(0, -0.65, -0.3, 20, 0, 0)
 hp_weld.Part0 = handle
 hp_weld.Part1 = h_part
 
-local drag = createLocalPart(Vector3.new(0.5,0.45,1.5), Color3.fromRGB(100,100,100))
+local drag = createLocalPart(Vector3.new(0.5, 0.45, 1.5), Color3.fromRGB(100, 100, 100))
 local d_weld = Instance.new("Weld", drag)
-d_weld.C1 = _cframe(0,-0.25,0)
+d_weld.C1 = _cframe(0, -0.25, 0)
 d_weld.Part0 = h_part
 d_weld.Part1 = drag
 
-local tube = createLocalPart(Vector3.new(0.2,0.2,1.5), Color3.fromRGB(0,0,0))
+local tube = createLocalPart(Vector3.new(0.2, 0.2, 1.5), Color3.fromRGB(0, 0, 0))
 local t_weld = Instance.new("Weld", tube)
-t_weld.C1 = _cframe(0,-0.3,-0.1)
+t_weld.C1 = _cframe(0, -0.3, -0.1)
 t_weld.Part0 = h_part
 t_weld.Part1 = tube
+
+local shotSound = Instance.new("Sound")
+shotSound.SoundId = url:format(2920959)
+shotSound.Volume = 1.4
+
+local headBeamSound = Instance.new("Sound")
+headBeamSound.SoundId = url:format(1876552)
+headBeamSound.Volume = 3.5
+
+local function playShotSound()
+	local s = shotSound:Clone()
+	s.Pitch = 1.4
+	s.Parent = _E.Workspace
+	s:Play()
+	_E.Debris:AddItem(s, 99999999)
+end
+
+local function playHeadBeamSound()
+	local s = headBeamSound:Clone()
+	s.Pitch = math.random(70, 100) * 0.01
+	s.Parent = _E.Workspace
+	s:Play()
+	_E.Debris:AddItem(s, 3)
+end
+
+local function createPartsBatch(cfs, parent)
+	local parts = {}
+	local ok, res = pcall(function()
+		return remote:InvokeServer("CreatePart", "Normal", cfs, parent)
+	end)
+	if ok and type(res) == "table" then
+		for _, item in ipairs(res) do
+			if typeof(item) == "Instance" and item:IsA("BasePart") then
+				table.insert(parts, item)
+			elseif type(item) == "table" and typeof(item.Part) == "Instance" then
+				table.insert(parts, item.Part)
+			end
+		end
+	end
+	if #parts > 0 then
+		return parts
+	end
+
+	local lock = Instance.new("BindableEvent")
+	local remaining = #cfs
+	for i, cfVal in ipairs(cfs) do
+		spawn(function()
+			pcall(function()
+				local single = remote:InvokeServer("CreatePart", "Normal", cfVal, parent)
+				if typeof(single) == "Instance" then
+					parts[i] = single
+				end
+			end)
+			remaining = remaining - 1
+			if remaining <= 0 then
+				lock:Fire()
+			end
+		end)
+	end
+	if remaining > 0 then
+		lock.Event:Wait()
+	end
+	lock:Destroy()
+
+	local compact = {}
+	for i = 1, #cfs do
+		if parts[i] then
+			table.insert(compact, parts[i])
+		end
+	end
+	return compact
+end
+
+local function spawnHeadDeletePart(headPart)
+	if not headPart or not headPart.Parent then return end
+	local baseCF = headPart.CFrame * CFrame.new(0, 1.999, 0)
+	local cfs = {}
+	local resizeBatch = {}
+	local colorBatch = {}
+	local collisionBatch = {}
+	local anchorBatch = {}
+
+	for rn = 1, 21 do
+		local offsetCF = baseCF * CFrame.new(math.random(-2, 2) * 0.2, rn * 0.05, math.random(-2, 2) * 0.2)
+		cfs[rn] = offsetCF
+	end
+
+	local created = createPartsBatch(cfs, _E.Workspace)
+	for i, p in ipairs(created) do
+		resizeBatch[i] = { Part = p, CFrame = cfs[i], Size = Vector3.new(0.2, 0.2, 0.2) }
+		colorBatch[i] = { Part = p, Color = Color3.fromRGB(255, 0, 0), UnionColoring = false }
+		collisionBatch[i] = { Part = p, CanCollide = true }
+		anchorBatch[i] = { Part = p, Anchored = false }
+	end
+
+	if #resizeBatch > 0 then
+		ohno({ "SyncResize", resizeBatch })
+		ohno({ "SyncColor", colorBatch })
+		ohno({ "SyncCollision", collisionBatch })
+		ohno({ "SyncAnchor", anchorBatch })
+	end
+end
 
 local n_handle = createPart(cf, char)
 local n_hhue = createPart(cf, char)
@@ -4744,14 +4910,16 @@ local function getLight()
 	end
 	local light = createPart(storageCF, char)
 	colorPart(light, Color3.fromRGB(255, 255, 0))
+	setTransparency(light, 0)
 	setCollision(light, false)
 	setAnchor(light, true)
 	spawnDecal(light, Enum.NormalId.Front)
-	addDecal(light, "rbxassetid://109101526", Enum.NormalId.Front)
+	addDecal(light, url:format(109101526), Enum.NormalId.Front)
 	return light
 end
 
 local function returnLight(light)
+	if not light then return end
 	movePart(light, storageCF)
 	table.insert(lightPool, light)
 end
@@ -4769,66 +4937,80 @@ local function getCasing()
 end
 
 local function returnCasing(casing)
+	if not casing then return end
 	setAnchor(casing, true)
 	movePart(casing, storageCF)
 	table.insert(casingPool, casing)
 end
 
-for i = 1, 20 do
+for _ = 1, 20 do
 	local l = createPart(storageCF, char)
-	colorPart(l, Color3.fromRGB(255, 255, 0))
-	setCollision(l, false)
-	setAnchor(l, true)
-	spawnDecal(l, Enum.NormalId.Front)
-	addDecal(l, "rbxassetid://109101526", Enum.NormalId.Front)
-	table.insert(lightPool, l)
+	if l then
+		colorPart(l, Color3.fromRGB(255, 255, 0))
+		setTransparency(l, 0)
+		setCollision(l, false)
+		setAnchor(l, true)
+		spawnDecal(l, Enum.NormalId.Front)
+		addDecal(l, url:format(109101526), Enum.NormalId.Front)
+		table.insert(lightPool, l)
+	end
 
 	local c = createPart(storageCF, char)
-	resize(c, Vector3.new(0.1, 0.1, 0.4), storageCF)
-	colorPart(c, Color3.fromRGB(200, 200, 0))
-	setCollision(c, true)
-	setAnchor(c, true)
-	table.insert(casingPool, c)
+	if c then
+		resize(c, Vector3.new(0.1, 0.1, 0.4), storageCF)
+		colorPart(c, Color3.fromRGB(200, 200, 0))
+		setCollision(c, true)
+		setAnchor(c, true)
+		table.insert(casingPool, c)
+	end
 end
 
 local moveBuffer = {}
 local moveCount = 0
+local lastSyncedCF = {}
 
-local function addToBuffer(part, cf)
+local function addToBuffer(part, cfVal)
+	if not part or not part.Parent or not cfVal then return end
+	local prev = lastSyncedCF[part]
+	if prev and prev == cfVal then
+		return
+	end
+	lastSyncedCF[part] = cfVal
 	moveCount = moveCount + 1
-	moveBuffer[moveCount] = {Part = part, CFrame = cf}
+	moveBuffer[moveCount] = { Part = part, CFrame = cfVal }
 end
 
 local function flushBuffer()
 	if moveCount > 0 then
-		ohno({"SyncMove", moveBuffer})
+		local batch = moveBuffer
+		moveBuffer = {}
 		moveCount = 0
-		table.clear(moveBuffer)
+		ohno({ "SyncMove", batch })
 	end
 end
 
-local heartbeatConnection = runService.Heartbeat:Connect(function()
-	if not char or not char:FindFirstChild("Torso") then
-		flushBuffer()
+local heartbeatConnection = _E.RunService.Heartbeat:Connect(function()
+	if not char or not char.Parent or not trs or not trs.Parent then
 		return
 	end
 
-	addToBuffer(nhd, hd.CFrame)
-	addToBuffer(ntrs, trs.CFrame)
-	addToBuffer(nlarm, larm.CFrame)
-	addToBuffer(nrarm, rarm.CFrame)
-	addToBuffer(nlleg, lleg.CFrame)
-	addToBuffer(nrleg, rleg.CFrame)
-	addToBuffer(n_handle, handle.CFrame)
-	addToBuffer(n_hhue, h_hue.CFrame)
-	addToBuffer(n_hpart, h_part.CFrame)
-	addToBuffer(n_drag, drag.CFrame)
-	addToBuffer(n_tube, tube.CFrame)
+	if hd and hd.Parent then addToBuffer(nhd, hd.CFrame) end
+	if trs and trs.Parent then addToBuffer(ntrs, trs.CFrame) end
+	if larm and larm.Parent then addToBuffer(nlarm, larm.CFrame) end
+	if rarm and rarm.Parent then addToBuffer(nrarm, rarm.CFrame) end
+	if lleg and lleg.Parent then addToBuffer(nlleg, lleg.CFrame) end
+	if rleg and rleg.Parent then addToBuffer(nrleg, rleg.CFrame) end
 
-	for _, data in pairs(accs) do
-		if data.acc and data.acc:FindFirstChild("Handle") then
-			data.lcf = data.acc.Handle.CFrame
-			addToBuffer(data.part, data.lcf)
+	if handle and handle.Parent then addToBuffer(n_handle, handle.CFrame) end
+	if h_hue and h_hue.Parent then addToBuffer(n_hhue, h_hue.CFrame) end
+	if h_part and h_part.Parent then addToBuffer(n_hpart, h_part.CFrame) end
+	if drag and drag.Parent then addToBuffer(n_drag, drag.CFrame) end
+	if tube and tube.Parent then addToBuffer(n_tube, tube.CFrame) end
+
+	for _, data in ipairs(accs) do
+		local h = data.handle
+		if h and h.Parent then
+			addToBuffer(data.part, h.CFrame)
 		end
 	end
 
@@ -4840,7 +5022,7 @@ local gyro
 local armWeld
 
 local function updateAim()
-	if not bool_active or not char or not char:FindFirstChild("Torso") then
+	if not bool_active or not char or not trs or not trs.Parent then
 		return
 	end
 
@@ -4848,9 +5030,9 @@ local function updateAim()
 	local val = -math.pi * 0.5
 	local valp = val * -1
 	local p0 = trs.CFrame
-	p0 = p0 + ((p0 * CFrame.Angles(valp,0,0)).lookVector * 0.5) + (p0 * CFrame.Angles(0,val,0)).lookVector
+	p0 = p0 + ((p0 * CFrame.Angles(valp, 0, 0)).lookVector * 0.5) + (p0 * CFrame.Angles(0, val, 0)).lookVector
 	local p1 = p0 + ((p0.p - pos).unit * -2)
-	local p2 = CFrame.new((p0.p + p1.p)/2, p0.p) * CFrame.Angles(val,val,0)
+	local p2 = CFrame.new((p0.p + p1.p) / 2, p0.p) * CFrame.Angles(val, val, 0)
 	local hitpos = trs.Position
 	local cj = CFrame.new(hitpos)
 	local c0 = trs.CFrame:inverse() * cj
@@ -4866,13 +5048,15 @@ end
 
 local function cfSelect()
 	bool_active = true
-	local arm = char:FindFirstChild("Right Arm")
-	local shoulder = trs:FindFirstChild("Right Shoulder")
-	if arm and shoulder then
+	local arm = rarm
+	local shoulder = rig.rightShoulder
+	if arm then
 		h_weld.Part0 = arm
 		h_weld.C1 = h_weld_cf_active
-		shoulder.Part1 = nil
-		shoulder.Part0 = nil
+		if shoulder then
+			shoulder.Part1 = nil
+			shoulder.Part0 = nil
+		end
 
 		armWeld = trs:FindFirstChild("right_arml") or Instance.new("Weld")
 		armWeld.Name = "right_arml"
@@ -4884,18 +5068,18 @@ local function cfSelect()
 		local alv = arml
 
 		gyro = trs:FindFirstChild("p_gyro") or Instance.new("BodyGyro", trs)
-		gyro.maxTorque = Vector3.new(5e5,5e5,5e5)
+		gyro.maxTorque = Vector3.new(5e5, 5e5, 5e5)
 		gyro.P = 30000
 		gyro.D = 1000
 		gyro.Name = "p_gyro"
 		gyro.Parent = trs
 
 		if aimConnection then aimConnection:Disconnect() end
-		aimConnection = runService.Heartbeat:Connect(updateAim)
+		aimConnection = _E.RunService.Heartbeat:Connect(updateAim)
 
-		task.spawn(function()
+		spawn(function()
 			while bool_active and arml == alv do
-				task.wait()
+				wait()
 			end
 			if gyro and gyro.Parent then gyro:Destroy() end
 			if aimConnection then aimConnection:Disconnect(); aimConnection = nil end
@@ -4914,8 +5098,8 @@ local function cfDeselect()
 	if gyro and gyro.Parent then gyro:Destroy(); gyro = nil end
 	if aimConnection then aimConnection:Disconnect(); aimConnection = nil end
 
-	local arm = char:FindFirstChild("Right Arm")
-	local shoulder = trs:FindFirstChild("Right Shoulder")
+	local arm = rarm
+	local shoulder = rig.rightShoulder
 	if arm and shoulder then
 		shoulder.Part0 = trs
 		shoulder.Part1 = arm
@@ -4925,7 +5109,7 @@ end
 local uziTool = Instance.new("Tool")
 uziTool.Name = "dev-uzi"
 uziTool.RequiresHandle = false
-uziTool.Parent = player.Backpack
+uziTool.Parent = player:FindFirstChildOfClass("Backpack") or player.Backpack
 
 uziTool.Equipped:Connect(cfSelect)
 uziTool.Unequipped:Connect(cfDeselect)
@@ -4933,9 +5117,9 @@ uziTool.Unequipped:Connect(cfDeselect)
 local function raycast(v0, v1)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = {char, inv, nhd, ntrs, nlarm, nrarm, nlleg, nrleg, n_handle, n_hhue, n_hpart, n_drag, n_tube}
+	params.FilterDescendantsInstances = { char, inv, nhd, ntrs, nlarm, nrarm, nlleg, nrleg, n_handle, n_hhue, n_hpart, n_drag, n_tube }
 	local direction = (v1 - v0).unit * 1000
-	local result = workspace:Raycast(v0, direction, params)
+	local result = _E.Workspace:Raycast(v0, direction, params)
 	if result then
 		return result.Instance, result.Position
 	end
@@ -4945,12 +5129,28 @@ end
 local function lightEffect(v0, v1)
 	local mag = (v0 - v1).magnitude
 	local len = math.random(2, 7)
-	len = len > mag/2 and mag/2 or len
+	len = len > mag / 2 and mag / 2 or len
 	local light = getLight()
-	resize(light, Vector3.new(0.2, 0.2, len), CFrame.new(v0, v1) * CFrame.new(0, 0, -len/2))
-	task.delay(0.15, function()
+	resize(light, Vector3.new(0.2, 0.2, len), CFrame.new(v0, v1) * CFrame.new(0, 0, -len / 2))
+	spawn(function()
+		wait(0.15)
 		returnLight(light)
 	end)
+end
+
+local function headHitBeam(v0, v1)
+	local mag = (v0 - v1).magnitude
+	if mag < 0.05 then return end
+	local beamCf = CFrame.new(v0, v1) * CFrame.new(0, 0, -mag / 2)
+	local hitPart = createPart(beamCf, char)
+	if not hitPart then return end
+	resize(hitPart, Vector3.new(0.2, 0.2, mag), beamCf)
+	colorPart(hitPart, Color3.fromRGB(255, 0, 0))
+	setTransparency(hitPart, 0.5)
+	setCollision(hitPart, false)
+	setAnchor(hitPart, true)
+	spawnDecal(hitPart, Enum.NormalId.Front)
+	addDecal(hitPart, url:format(109101526), Enum.NormalId.Front)
 end
 
 local time_left = 0
@@ -4959,35 +5159,44 @@ local function shot(v0, v1)
 	if time_left > tick() then return end
 	time_left = tick() + 0.05
 
+	playShotSound()
 	h_weld.C1 = _cframe(0, 0.75, 0, -math.random(100, 110), 180, 0)
 	d_weld.C1 = _cframe(0, -0.25, 0.3)
 
 	local casing = getCasing()
 	movePart(casing, drag.CFrame * CFrame.new(-0.5, 0, 0))
 	setAnchor(casing, false)
-	task.delay(1.5, function()
+	spawn(function()
+		wait(1.5)
 		returnCasing(casing)
 	end)
 
 	local hit, hitPos = raycast(v0, v1)
-	if v0 and hitPos then
-		lightEffect(v0, hitPos)
-	end
+	local isHeadTarget = false
 
 	if hit then
 		local model = hit:FindFirstAncestorOfClass("Model")
 		local targetHum = model and model:FindFirstChildOfClass("Humanoid")
 		if targetHum and model ~= char then
-			local targetPlayer = players:GetPlayerFromCharacter(model)
 			if hit.Name == "Head" then
-				ohno({"Remove", {hit}})
-			elseif targetPlayer then
-				pcall(function() rq:InvokeServer(";damage " > targetPlayer.Name .. " 35") end)
+				isHeadTarget = true
+				playHeadBeamSound()
+				spawnHeadDeletePart(hit)
+				ohno({ "Remove", { hit } })
 			end
 		end
 	end
 
-	task.delay(0.1, function()
+	if v0 and hitPos then
+		if isHeadTarget then
+			headHitBeam(v0, hitPos)
+		else
+			lightEffect(v0, hitPos)
+		end
+	end
+
+	spawn(function()
+		wait(0.1)
 		d_weld.C1 = _cframe(0, -0.25, 0)
 		if bool_active then
 			h_weld.C1 = h_weld_cf_active
@@ -5000,11 +5209,13 @@ mouse.Button1Down:Connect(function()
 	isShooting = true
 	loop_shot = loop_shot + 1
 	local vers = loop_shot
-	while isShooting and vers == loop_shot and bool_active do
-		local muzzlePos = (tube.CFrame * CFrame.new(0, 0, tube.Size.Z * 0.5)).p
-		shot(muzzlePos, mouse.Hit.p)
-		task.wait(0.05)
-	end
+	spawn(function()
+		while isShooting and vers == loop_shot and bool_active do
+			local muzzlePos = (tube.CFrame * CFrame.new(0, 0, tube.Size.Z * 0.5)).p
+			shot(muzzlePos, mouse.Hit.p)
+			wait(0.05)
+		end
+	end)
 end)
 
 mouse.Button1Up:Connect(function()
@@ -5017,9 +5228,9 @@ hum.Died:Connect(function()
 	if aimConnection then aimConnection:Disconnect() end
 	if gyro then gyro:Destroy() end
 	if armWeld then armWeld:Destroy() end
-	for _, data in pairs(accs) do
+	for _, data in ipairs(accs) do
 		if data.part then
-			ohno({"Remove", {data.part}})
+			ohno({ "Remove", { data.part } })
 		end
 	end
 	inv:Destroy()
@@ -13211,7 +13422,7 @@ scroll.CanvasSize = UDim2.new(
 if main then
 
                    local UIS = game:GetService("UserInputService")
-local tweenslop = game:GetService("TweenService")
+local TweenSlop = game:GetService("TweenService")
 
 local frame = main
 local dragToggle = false
@@ -13229,7 +13440,7 @@ local function updateInput(input)
         startPos.Y.Offset + delta.Y
     )
 
-    tweenslop:Create(
+    TweenSlop:Create(
         frame,
         TweenInfo.new(dragSpeed),
         {Position = position}
