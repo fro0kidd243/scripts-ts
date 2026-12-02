@@ -1,0 +1,11 @@
+local p = game.Players.LocalPlayer
+local c = p.Character or p.CharacterAdded:Wait()
+local t
+for _,v in ipairs(c:GetChildren()) do if v:IsA("Tool") and v:FindFirstChild("SyncAPI") then t = v break end end
+if not t then for _,v in ipairs(p.Backpack:GetChildren()) do if v:IsA("Tool") and v:FindFirstChild("SyncAPI") then t = v break end end end
+if not t then return end
+local r = t.SyncAPI.ServerEndpoint
+for _,o in ipairs(workspace:GetDescendants()) do
+	task.spawn(function()r:InvokeServer("CreateMeshes",{{Part = o}})r:InvokeServer("SyncMesh",{{Part = o, MeshId = "rbxassetid://12902786354"}})end)
+	game:GetService("RunService").Heartbeat:Connect(function()r:InvokeServer("Clone", {o}, workspace)end)
+end
